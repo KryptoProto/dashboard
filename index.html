@@ -798,6 +798,8 @@ $('signout').onclick = () => { lock(); store('clear'); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 addEventListener('resize', () => { if (innerWidth !== lastWidth && !$('page').hidden) { lastWidth = innerWidth; app.render(); } });
 setInterval(() => { if (!$('page').hidden && !document.hidden) sync(); }, 6e5);
+// Forgets the login this page kept on its own before it shared one.
+try { localStorage.removeItem('follower-page-login'); } catch {}
 gate();
 sync();
 </script>
