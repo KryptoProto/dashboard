@@ -71,8 +71,13 @@ a[aria-current]::after{left:100%;background:radial-gradient(circle at 100% 0,#00
       this.scheme = matchMedia("(prefers-color-scheme: dark)");
       this.scheme.addEventListener("change", this.recolour);
       this.watch = new MutationObserver(this.recolour);
-      for (const el of [document.documentElement, document.body])
-        this.watch.observe(el, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+      const look = { attributes: true, attributeFilter: ["class", "data-theme", "style"] };
+      this.watch.observe(document.documentElement, { ...look, childList: true });
+      if (document.body) this.watch.observe(document.body, look);
+      else addEventListener("DOMContentLoaded", () => {
+        if (this.isConnected) this.watch.observe(document.body, look);
+        this.paint();
+      }, { once: true });
     }
 
     disconnectedCallback() {
@@ -100,7 +105,7 @@ a[aria-current]::after{left:100%;background:radial-gradient(circle at 100% 0,#00
       const clear = (c) => c === "rgba(0, 0, 0, 0)";
       let page = this.getAttribute("page") || (this.current && this.current.top);
       if (!page) {
-        page = getComputedStyle(document.body).backgroundColor;
+        page = getComputedStyle(document.body || document.documentElement).backgroundColor;
         if (clear(page)) page = getComputedStyle(document.documentElement).backgroundColor;
         if (clear(page)) page = "#fff";
       }
@@ -110,7 +115,8 @@ a[aria-current]::after{left:100%;background:radial-gradient(circle at 100% 0,#00
       this.style.color = "";
     }
   }
-  customElements.define("site-tabs", SiteTabs);
+  // A sign-in page that turns into the real page can load this file twice.
+  if (!customElements.get("site-tabs")) customElements.define("site-tabs", SiteTabs);
 
   /* save(list) keeps the list for as long as a sign-in lasts and draws the bar.
      clear() removes it. The list gives no access to anything. */
@@ -123,13 +129,11 @@ a[aria-current]::after{left:100%;background:radial-gradient(circle at 100% 0,#00
     clear: () => store("", 0),
   };
 
-  /* Placed ahead of <body>, so a page's own padding and layout don't move it. */
-  if (!script.hasAttribute("data-manual") && read()) {
-    const add = () => {
-      const bar = document.createElement("site-tabs");
-      bar.setAttribute("site", script.dataset.site || location.hostname.split(".")[0]);
-      document.body.before(bar);
-    };
-    if (document.body) add(); else document.addEventListener("DOMContentLoaded", add);
+  /* Placed ahead of <body>, so a page's own padding and layout don't move it.
+     Added at once, even before <body> exists, so nothing jumps while a page loads. */
+  if (!script.hasAttribute("data-manual") && read() && !document.querySelector("site-tabs")) {
+    const bar = document.createElement("site-tabs");
+    bar.setAttribute("site", script.dataset.site || location.hostname.split(".")[0]);
+    if (document.body) document.body.before(bar); else document.documentElement.append(bar);
   }
 })();
