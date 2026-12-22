@@ -12,8 +12,9 @@
 const SERVER = "https://page-gate.page-gate.workers.dev";
 // The page that remembers the login for every alyxyeen.com site that shares it.
 const STORE = "https://glowup.alyxyeen.com/session.html";
+// The tab bar that every site shares. It loads after sign in.
+const TABS = "https://dashboard.alyxyeen.com/tabs.js";
 </script>
-<script src="https://dashboard.alyxyeen.com/tabs.js" data-manual></script>
 <link rel="preload" href="mona-sans.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face { font-family: "Mona Sans"; src: url("mona-sans.woff2") format("woff2"); font-weight: 200 900; font-stretch: 75% 125%; font-display: swap; }
@@ -749,26 +750,32 @@ function gate(msg = '') { document.title = 'Login'; $('page').hidden = true; $('
 function note(msg) { $('note').textContent = msg; $('note').hidden = !msg; }
 function busy(on) { $('refresh').disabled = $('signin').disabled = on; $('signin').textContent = on ? 'Signing in…' : 'Sign in'; }
 
+// Draws the tab bar. Its list of sites is private, so it comes from the server after sign in.
+let tabsFor = null;
+async function tabs() {
+  const mine = token;
+  if (tabsFor === mine) return;
+  tabsFor = mine;
+  try {
+    if (!window.SiteTabs) await new Promise((ok, fail) => {
+      const s = document.createElement('script');
+      s.src = TABS; s.setAttribute('data-manual', ''); s.onload = ok; s.onerror = fail;
+      document.head.append(s);
+    });
+    const r = await fetch(SERVER + '/page/a', {headers: {Authorization: 'Bearer ' + mine}});
+    const m = r.ok && (await r.text()).match(/encodeURIComponent\("([^"]+)"\) \+ "; domain=/);
+    if (!m) throw new Error('No tab list');
+    if (token === mine) SiteTabs.save(m[1]);
+  } catch (e) { console.error(e); if (tabsFor === mine) tabsFor = null; }
+}
+
 function lock(msg) {
   token = null;
-  listed = false; window.SiteTabs?.clear();
+  tabsFor = null;
+  document.cookie = 'tabs=; domain=alyxyeen.com; path=/; max-age=0; secure';
   for (const k in picks) delete picks[k];
   app.load(EMPTY);
   gate(msg);
-}
-
-// The tab bar's list of sites comes from a page that needs the login, once per visit or sign in.
-let listed = false;
-async function tabs() {
-  if (listed || !window.SiteTabs) return;
-  listed = true;
-  const mine = token;
-  try {
-    const r = await fetch(SERVER + '/page/a', {headers: {Authorization: 'Bearer ' + mine}});
-    const m = r.ok && (await r.text()).match(/encodeURIComponent\("([^"]+)"\) \+ "; domain=/);
-    if (token !== mine) return;
-    if (m) SiteTabs.save(m[1]); else listed = false;
-  } catch { listed = false; }
 }
 
 async function show() {
