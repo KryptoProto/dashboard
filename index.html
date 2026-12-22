@@ -13,6 +13,7 @@ const SERVER = "https://page-gate.page-gate.workers.dev";
 // The page that remembers the login for every alyxyeen.com site that shares it.
 const STORE = "https://glowup.alyxyeen.com/session.html";
 </script>
+<script src="https://dashboard.alyxyeen.com/tabs.js" data-manual></script>
 <link rel="preload" href="mona-sans.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face { font-family: "Mona Sans"; src: url("mona-sans.woff2") format("woff2"); font-weight: 200 900; font-stretch: 75% 125%; font-display: swap; }
@@ -133,6 +134,7 @@ td:first-child { font-weight: 600; }
   <p id="gate-msg" role="status"></p>
 </div></section>
 <main id="page" hidden>
+<site-tabs site="dashboard"></site-tabs>
 <header class="top"><div class="wrap">
   <h1 class="who">@<span data-draw="account">—</span></h1>
   <div class="ranges" id="ranges" role="group" aria-label="Date range">
@@ -749,9 +751,24 @@ function busy(on) { $('refresh').disabled = $('signin').disabled = on; $('signin
 
 function lock(msg) {
   token = null;
+  listed = false; window.SiteTabs?.clear();
   for (const k in picks) delete picks[k];
   app.load(EMPTY);
   gate(msg);
+}
+
+// The tab bar's list of sites comes from a page that needs the login, once per visit or sign in.
+let listed = false;
+async function tabs() {
+  if (listed || !window.SiteTabs) return;
+  listed = true;
+  const mine = token;
+  try {
+    const r = await fetch(SERVER + '/page/a', {headers: {Authorization: 'Bearer ' + mine}});
+    const m = r.ok && (await r.text()).match(/encodeURIComponent\("([^"]+)"\) \+ "; domain=/);
+    if (token !== mine) return;
+    if (m) SiteTabs.save(m[1]); else listed = false;
+  } catch { listed = false; }
 }
 
 async function show() {
@@ -760,6 +777,7 @@ async function show() {
   if (!r.ok) return $('page').hidden ? gate(SOURCE) : note(SOURCE);
   const d = await r.json();
   $('gate').hidden = true; $('page').hidden = false; document.title = 'Dashboard'; note('');
+  tabs();
   app.load({log: d.log, settings: d.settings, analytics: d.analytics || []});
 }
 
