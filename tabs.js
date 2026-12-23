@@ -1,4 +1,4 @@
-/* The look of the tab bar. It holds no list of sites: the list is a note (cookie)
+/* The look of the site menu: a button on the left edge that opens a list of sites. It holds no list of sites: the list is a note (cookie)
    that is saved after sign-in, and without it nothing is drawn.
    The note reads  id:Name:icon:other addresses:colour|id:Name:icon...
      other addresses  optional, comma separated, for pages that share a button
@@ -25,31 +25,42 @@
   }).filter((s) => /^[a-z0-9-]+$/.test(s.id));
 
   const CSS = `
-:host{display:block;container-type:inline-size;--strip:#312a5e;--label:#e4e0f7;
-  font:600 15px/1 "Site Tabs",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+:host{position:fixed;left:0;top:50%;z-index:9;--strip:#312a5e;--label:#e4e0f7;
+  font:600 17px/1.2 "Site Tabs",system-ui,sans-serif;-webkit-text-size-adjust:100%}
 :host([hidden]){display:none!important}
-nav{display:flex;align-items:flex-end;height:50px;padding:0 14px;background:var(--strip);
-  padding-left:max(14px,env(safe-area-inset-left));padding-top:env(safe-area-inset-top);box-sizing:content-box;
-  overflow-x:auto;scrollbar-width:none}
-nav::-webkit-scrollbar{display:none}
-a{position:relative;flex:none;display:flex;align-items:center;gap:9px;height:44px;padding:0 16px 0 10px;box-sizing:border-box;
-  border-radius:12px 12px 0 0;color:var(--label);text-decoration:none;white-space:nowrap;-webkit-tap-highlight-color:transparent}
-svg{width:28px;height:28px;flex:none;transition:transform .18s cubic-bezier(.3,1.6,.5,1)}
-a:active svg{transform:scale(.88)}
-a:focus-visible{outline:3px solid #fff;outline-offset:-4px}
+button{font:inherit;color:inherit;border:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.open{position:absolute;left:0;top:-38px;width:22px;height:76px;padding:0;padding-left:env(safe-area-inset-left);box-sizing:content-box;
+  display:grid;place-content:center;gap:6px;background:var(--strip);border-radius:0 12px 12px 0;box-shadow:0 0 0 1.5px #fff5;transition:width .16s}
+.open::before{content:"";position:absolute;inset:-8px -14px -8px 0}
+.open i{width:8px;height:8px;border-radius:2.5px;background:#5bcefa}
+.open i:nth-child(2){background:#fff}
+.open i:nth-child(3){background:#f5a9b8}
+dialog{position:fixed;inset:0 auto 0 0;width:min(300px,82vw);height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;
+  background:var(--strip);color:var(--label);overflow:hidden}
+dialog[open]{display:flex;flex-direction:column;animation:in .22s cubic-bezier(.2,.8,.3,1)}
+dialog::backdrop{background:#0b081a99;animation:dim .22s}
+@keyframes in{from{transform:translateX(-100%)}}
+@keyframes dim{from{opacity:0}}
+header{flex:none;display:flex;align-items:center;justify-content:space-between;
+  padding:calc(12px + env(safe-area-inset-top)) 12px 8px calc(22px + env(safe-area-inset-left));color:#fff;font-size:20px}
+.close{width:44px;height:44px;padding:0;display:grid;place-items:center;background:none;border-radius:12px;color:var(--label)}
+.close svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+nav{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  padding:12px 0 calc(20px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+a{position:relative;display:flex;align-items:center;gap:14px;min-height:56px;padding:0 14px 0 10px;box-sizing:border-box;
+  border-radius:14px 0 0 14px;color:var(--label);text-decoration:none;-webkit-tap-highlight-color:transparent}
+a svg{width:36px;height:36px;flex:none;transition:transform .18s cubic-bezier(.3,1.6,.5,1)}
+a:active svg{transform:scale(.9)}
+:focus-visible{outline:3px solid #fff;outline-offset:-3px}
 a[aria-current]{background:var(--page);color:var(--ink)}
 a[aria-current]:focus-visible{outline-color:var(--ink)}
-a[aria-current]::before,a[aria-current]::after{content:"";position:absolute;bottom:0;width:12px;height:12px;pointer-events:none}
-a[aria-current]::before{right:100%;background:radial-gradient(circle at 0 0,#0000 11.5px,var(--page) 12px)}
-a[aria-current]::after{left:100%;background:radial-gradient(circle at 100% 0,#0000 11.5px,var(--page) 12px)}
-@media(hover:hover){a:not([aria-current]):hover{background:#4b4285;color:#fff}a:not([aria-current]):hover svg{transform:translateY(-2px)}}
-@container(max-width:860px){
-  nav{height:62px;font-size:11px;padding-left:4px;padding-right:4px}
-  a{flex:1 0 50px;min-width:max-content;flex-direction:column;justify-content:center;gap:5px;height:57px;padding:0;letter-spacing:-.01em}
-  svg{width:26px;height:26px}
-  a:last-child::after{display:none}
-}
-@media(prefers-reduced-motion:reduce){svg{transition:none}}`;
+a[aria-current]::before,a[aria-current]::after{content:"";position:absolute;right:0;width:12px;height:12px;pointer-events:none}
+a[aria-current]::before{bottom:100%;background:radial-gradient(circle at 0 0,#0000 11.5px,var(--page) 12px)}
+a[aria-current]::after{top:100%;background:radial-gradient(circle at 0 100%,#0000 11.5px,var(--page) 12px)}
+@media(hover:hover){.open:hover{width:28px}.close:hover,a:not([aria-current]):hover{background:#4b4285;color:#fff}}
+@media(max-width:600px){.open{width:16px;gap:5px}.open i{width:7px;height:7px}.open::before{right:-20px}}
+@media print{:host{display:none}}
+@media(prefers-reduced-motion:reduce){*,dialog[open],dialog::backdrop{transition:none;animation:none}}`;
 
   const script = document.currentScript;
   const font = new FontFace("Site Tabs", `url(${new URL("mona-sans.woff2", script.src)})`, { weight: "200 900" });
@@ -68,6 +79,9 @@ a[aria-current]::after{left:100%;background:radial-gradient(circle at 100% 0,#00
       if (!this.shadowRoot) this.attachShadow({ mode: "open" });
       this.draw();
       this.recolour = () => this.paint();
+      // Going back to a page should not find the menu still open.
+      this.shut = () => { const menu = this.shadowRoot.querySelector("dialog"); if (menu.open) menu.close(); };
+      addEventListener("pagehide", this.shut);
       this.scheme = matchMedia("(prefers-color-scheme: dark)");
       this.scheme.addEventListener("change", this.recolour);
       this.watch = new MutationObserver(this.recolour);
@@ -83,6 +97,7 @@ a[aria-current]::after{left:100%;background:radial-gradient(circle at 100% 0,#00
     disconnectedCallback() {
       this.scheme.removeEventListener("change", this.recolour);
       this.watch.disconnect();
+      removeEventListener("pagehide", this.shut);
     }
 
     attributeChangedCallback() { if (this.shadowRoot) this.draw(); }
@@ -92,15 +107,27 @@ a[aria-current]::after{left:100%;background:radial-gradient(circle at 100% 0,#00
       const sites = parse(read());
       this.hidden = !sites.length;
       this.current = sites.find((s) => s.id === here || s.also.includes(here));
-      this.shadowRoot.innerHTML = `<style>${CSS}</style><nav aria-label="My sites">` + sites.map((s) =>
-        `<a href="https://${s.id}.alyxyeen.com/"${s === this.current ? ' aria-current="page"' : ""}>` +
-        `<svg viewBox="0 0 28 28" aria-hidden="true">${s.icon}</svg>${s.name}</a>`).join("") + "</nav>";
+      this.shadowRoot.innerHTML = `<style>${CSS}</style>` +
+        '<button class="open" type="button" aria-label="Open the site menu" aria-haspopup="dialog"><i></i><i></i><i></i></button>' +
+        '<dialog aria-label="My sites"><header>My sites<button class="close" type="button" aria-label="Close the site menu">' +
+        '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button></header><nav aria-label="My sites">' +
+        sites.map((s) =>
+          `<a href="https://${s.id}.alyxyeen.com/"${s === this.current ? ' aria-current="page"' : ""}>` +
+          `<svg viewBox="0 0 28 28" aria-hidden="true">${s.icon}</svg>${s.name}</a>`).join("") + "</nav></dialog>";
       this.paint();
-      const nav = this.shadowRoot.querySelector("nav"), on = nav.querySelector("[aria-current]");
-      if (on) nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+      const menu = this.shadowRoot.querySelector("dialog");
+      this.shadowRoot.querySelector(".open").onclick = () => {
+        this.paint();
+        menu.showModal();
+        const on = menu.querySelector("[aria-current]") || menu.querySelector("a");
+        if (on) { on.focus({ preventScroll: true }); on.scrollIntoView({ block: "nearest" }); }
+      };
+      this.shadowRoot.querySelector(".close").onclick = () => menu.close();
+      // A tap on the page beside the menu lands on the dialog itself.
+      menu.onclick = (e) => { if (e.target === menu && e.clientX > menu.offsetWidth) menu.close(); };
     }
 
-    /* The current tab takes the page's own colour, so the two join up. */
+    /* The current site takes the page's own colour, so the two join up. */
     paint() {
       const clear = (c) => c === "rgba(0, 0, 0, 0)";
       let page = this.getAttribute("page") || (this.current && this.current.top);
@@ -118,7 +145,7 @@ a[aria-current]::after{left:100%;background:radial-gradient(circle at 100% 0,#00
   // A sign-in page that turns into the real page can load this file twice.
   if (!customElements.get("site-tabs")) customElements.define("site-tabs", SiteTabs);
 
-  /* save(list) keeps the list for as long as a sign-in lasts and draws the bar.
+  /* save(list) keeps the list for as long as a sign-in lasts and draws the button.
      clear() removes it. The list gives no access to anything. */
   const store = (value, age) => {
     document.cookie = `${COOKIE}=${value}; domain=alyxyeen.com; path=/; max-age=${age}; secure; samesite=lax`;
@@ -129,8 +156,7 @@ a[aria-current]::after{left:100%;background:radial-gradient(circle at 100% 0,#00
     clear: () => store("", 0),
   };
 
-  /* Placed ahead of <body>, so a page's own padding and layout don't move it.
-     Added at once, even before <body> exists, so nothing jumps while a page loads. */
+  /* Placed ahead of <body> at once, so a page's own layout doesn't move it. */
   if (!script.hasAttribute("data-manual") && read() && !document.querySelector("site-tabs")) {
     const bar = document.createElement("site-tabs");
     bar.setAttribute("site", script.dataset.site || location.hostname.split(".")[0]);
