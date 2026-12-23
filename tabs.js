@@ -1,4 +1,4 @@
-/* The look of the site menu: a button on the left edge that opens a list of sites. It holds no list of sites: the list is a note (cookie)
+/* The look of the site menu: a button at the top left of the page that opens a list of sites. It holds no list of sites: the list is a note (cookie)
    that is saved after sign-in, and without it nothing is drawn.
    The note reads  id:Name:icon:other addresses:colour|id:Name:icon...
      other addresses  optional, comma separated, for pages that share a button
@@ -25,13 +25,13 @@
   }).filter((s) => /^[a-z0-9-]+$/.test(s.id));
 
   const CSS = `
-:host{position:fixed;left:0;top:50%;z-index:9;--strip:#312a5e;--label:#e4e0f7;
+:host{position:absolute;left:0;top:0;z-index:9;--strip:#312a5e;--label:#e4e0f7;
   font:600 17px/1.2 "Site Tabs",system-ui,sans-serif;-webkit-text-size-adjust:100%}
 :host([hidden]){display:none!important}
 button{font:inherit;color:inherit;border:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.open{position:absolute;left:0;top:-38px;width:22px;height:76px;padding:0;padding-left:env(safe-area-inset-left);box-sizing:content-box;
-  display:grid;place-content:center;gap:6px;background:var(--strip);border-radius:0 12px 12px 0;box-shadow:0 0 0 1.5px #fff5;transition:width .16s}
-.open::before{content:"";position:absolute;inset:-8px -14px -8px 0}
+.open{position:absolute;left:0;top:0;width:52px;height:24px;padding:env(safe-area-inset-top) 0 0 env(safe-area-inset-left);box-sizing:content-box;
+  display:flex;align-items:center;justify-content:center;gap:5px;background:var(--strip);border-radius:0 0 12px 0;box-shadow:0 0 0 1.5px #fff5;transition:background .16s}
+.open::before{content:"";position:absolute;inset:0 -8px -18px 0}
 .open i{width:8px;height:8px;border-radius:2.5px;background:#5bcefa}
 .open i:nth-child(2){background:#fff}
 .open i:nth-child(3){background:#f5a9b8}
@@ -57,8 +57,7 @@ a[aria-current]:focus-visible{outline-color:var(--ink)}
 a[aria-current]::before,a[aria-current]::after{content:"";position:absolute;right:0;width:12px;height:12px;pointer-events:none}
 a[aria-current]::before{bottom:100%;background:radial-gradient(circle at 0 0,#0000 11.5px,var(--page) 12px)}
 a[aria-current]::after{top:100%;background:radial-gradient(circle at 0 100%,#0000 11.5px,var(--page) 12px)}
-@media(hover:hover){.open:hover{width:28px}.close:hover,a:not([aria-current]):hover{background:#4b4285;color:#fff}}
-@media(max-width:600px){.open{width:16px;gap:5px}.open i{width:7px;height:7px}.open::before{right:-20px}}
+@media(hover:hover){.open:hover,.close:hover,a:not([aria-current]):hover{background:#4b4285;color:#fff}}
 @media print{:host{display:none}}
 @media(prefers-reduced-motion:reduce){*,dialog[open],dialog::backdrop{transition:none;animation:none}}`;
 
