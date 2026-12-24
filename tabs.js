@@ -57,9 +57,19 @@ a[aria-current]:focus-visible{outline-color:var(--ink)}
 a[aria-current]::before,a[aria-current]::after{content:"";position:absolute;right:0;width:12px;height:12px;pointer-events:none}
 a[aria-current]::before{bottom:100%;background:radial-gradient(circle at 0 0,#0000 11.5px,var(--page) 12px)}
 a[aria-current]::after{top:100%;background:radial-gradient(circle at 0 100%,#0000 11.5px,var(--page) 12px)}
-@media(hover:hover){.open:hover,.close:hover,a:not([aria-current]):hover{background:#4b4285;color:#fff}}
+.update{flex:none;margin:0 0 0 calc(12px + env(safe-area-inset-left));padding:6px 14px calc(6px + env(safe-area-inset-bottom)) 10px;
+  min-height:calc(56px + env(safe-area-inset-bottom));box-sizing:border-box;display:flex;align-items:center;gap:14px;
+  background:none;border-radius:14px 0 0 14px;color:var(--label);text-align:left}
+.update[hidden]{display:none}
+nav:has(+.update:not([hidden])){padding-bottom:12px}
+.update svg{width:36px;height:36px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.update[aria-busy=true]{cursor:default}
+.update[aria-busy=true] svg{animation:turn 1s linear infinite}
+@keyframes turn{to{transform:rotate(1turn)}}
+.said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+@media(hover:hover){.open:hover,.close:hover,.update:hover,a:not([aria-current]):hover{background:#4b4285;color:#fff}}
 @media print{:host{display:none}}
-@media(prefers-reduced-motion:reduce){*,dialog[open],dialog::backdrop{transition:none;animation:none}}`;
+@media(prefers-reduced-motion:reduce){*,dialog[open],dialog::backdrop,.update[aria-busy=true] svg{transition:none;animation:none}}`;
 
   const script = document.currentScript;
   const font = new FontFace("Site Tabs", `url(${new URL("mona-sans.woff2", script.src)})`, { weight: "200 900" });
@@ -70,6 +80,70 @@ a[aria-current]::after{top:100%;background:radial-gradient(circle at 0 100%,#000
     const [r, g, b] = rgb.match(/[\d.]+/g).map(Number);
     return r * 0.299 + g * 0.587 + b * 0.114 < 150;
   };
+
+  /* The "Check for updates" row at the bottom of the menu. The check itself is in update.js, loaded when it's needed.
+     A site turns the row on by setting window.SITE_UPDATE. If anything here fails, only the row is lost. */
+  const LABEL = "Check for updates", FAILED = "Couldn't check. Try again when you're online.";
+  const loadUpdate = () => window.SiteUpdate ? Promise.resolve() : new Promise((ok, fail) => {
+    const s = document.createElement("script");
+    s.src = new URL("update.js", script.src);
+    s.onload = ok;
+    s.onerror = () => { s.remove(); fail(new Error("update.js didn't load")); };
+    document.head.append(s);
+  });
+
+  function addUpdateRow(menu) {
+    const row = document.createElement("button"), said = document.createElement("p");
+    row.type = "button";
+    row.className = "update";
+    row.innerHTML = '<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M21.5 14a7.5 7.5 0 1 1-2.2-5.3L21.5 11M21.5 6v5h-5"/></svg><span></span>';
+    said.className = "said";
+    said.setAttribute("role", "status");
+    const text = row.querySelector("span");
+    text.textContent = LABEL;
+    let timer = 0, busy = false;
+    const say = (words) => { clearTimeout(timer); text.textContent = said.textContent = words; };
+    const rest = (ms) => { timer = setTimeout(() => { text.textContent = LABEL; said.textContent = ""; }, ms); };
+    const setBusy = (on) => { busy = on; row.setAttribute("aria-busy", on); };
+    const run = async (tell, after) => {
+      try { await loadUpdate(); return await window.SiteUpdate.check(tell, after); }
+      catch (e) { console.error(e); tell(FAILED); return "failed"; }
+    };
+    row.onclick = async () => {
+      if (busy) return;
+      setBusy(true);
+      say("Checking…");
+      const state = await run(say);
+      // "Updating…" stays until the page goes, unless something stops it going.
+      if (state === "updating") await new Promise((done) => setTimeout(done, 10000));
+      setBusy(false);
+      rest(4000);
+    };
+    menu.append(row, said);
+    const showRow = () => { row.hidden = !window.SITE_UPDATE; };
+    showRow();
+
+    /* After an update's reload: quiet if it worked, and opens the menu to say so if the page is still the old one. */
+    const resume = async () => {
+      const site = window.SITE_UPDATE;
+      // A sign-in page leaves this to the real page that replaces it.
+      if (!site || busy || !row.isConnected || (site.page && !window.SHELL_VERSION)) return;
+      let left = null;
+      try { left = sessionStorage.getItem("site-update"); } catch {}
+      if (!left) return;
+      let words = "";
+      setBusy(true);
+      const state = await run((w) => { words = w; }, true);
+      setBusy(false);
+      if (state !== "late" || !row.isConnected) return;
+      showRow();
+      if (!menu.open) menu.showModal();
+      row.focus({ preventScroll: true });
+      say(words);
+      rest(4000);
+    };
+    return { showRow, resume };
+  }
 
   class SiteTabs extends HTMLElement {
     static observedAttributes = ["site", "page"];
@@ -105,6 +179,10 @@ a[aria-current]::after{top:100%;background:radial-gradient(circle at 0 100%,#000
       const here = this.getAttribute("site");
       const sites = parse(read());
       this.hidden = !sites.length;
+      // The same list again: leave an open menu, and what it is saying, alone.
+      const drawn = here + "|" + read();
+      if (this.drawn === drawn) return this.paint();
+      this.drawn = drawn;
       this.current = sites.find((s) => s.id === here || s.also.includes(here));
       this.shadowRoot.innerHTML = `<style>${CSS}</style>` +
         '<button class="open" type="button" aria-label="Open the site menu" aria-haspopup="dialog"><i></i><i></i><i></i></button>' +
@@ -115,8 +193,15 @@ a[aria-current]::after{top:100%;background:radial-gradient(circle at 0 100%,#000
           `<svg viewBox="0 0 28 28" aria-hidden="true">${s.icon}</svg>${s.name}</a>`).join("") + "</nav></dialog>";
       this.paint();
       const menu = this.shadowRoot.querySelector("dialog");
+      let update = null;
+      try { update = addUpdateRow(menu); } catch (e) { console.error(e); menu.querySelectorAll(".update,.said").forEach((part) => part.remove()); }
+      if (update && sites.length) {
+        const resume = () => update.resume().catch((e) => console.error(e));
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", resume, { once: true }); else resume();
+      }
       this.shadowRoot.querySelector(".open").onclick = () => {
         this.paint();
+        if (update) update.showRow();
         menu.showModal();
         const on = menu.querySelector("[aria-current]") || menu.querySelector("a");
         if (on) { on.focus({ preventScroll: true }); on.scrollIntoView({ block: "nearest" }); }
